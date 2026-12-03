@@ -138,7 +138,10 @@ def _expand_one(
     for extra in _extras_in_declaration_order(req, raw):
         key = normalize_extra(extra)
         if key not in extra_map:
-            raise ValueError(f"unknown extra {extra!r} for project {project}")
+            known = ", ".join(sorted(extra_map)) or "none"
+            raise ValueError(
+                f"unknown extra {extra!r} for project {project} (known extras: {known})"
+            )
         if key in stack:
             raise CycleError(f"cycle in extras: {' -> '.join((*stack, key))}")
         for dep_str in extra_map[key]:

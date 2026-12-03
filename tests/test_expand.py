@@ -167,3 +167,13 @@ def test_invalid_extra_dependency_names_the_extra():
 def test_version_specifier_on_self_requirement_is_dropped():
     result = expand_requirements(["my-app[a]>=1"], {"a": ["x"]}, name="my-app")
     assert result == ["x"]
+
+
+def test_unknown_extra_lists_the_known_ones():
+    with pytest.raises(ValueError, match=r"\(known extras: docs, win\)"):
+        expand_requirements(["my-app[wim]"], {"win": ["x"], "docs": ["y"]}, name="my-app")
+
+
+def test_unknown_extra_with_no_extras_defined():
+    with pytest.raises(ValueError, match=r"\(known extras: none\)"):
+        expand_requirements(["my-app[win]"], {}, name="my-app")
