@@ -1,3 +1,4 @@
+import tarfile
 import textwrap
 import zipfile
 
@@ -5,7 +6,7 @@ import pytest
 
 pytest.importorskip("hatchling")
 
-from hatchling.build import build_wheel
+from hatchling.build import build_sdist, build_wheel
 
 PROJECT = """\
 [build-system]
@@ -26,18 +27,25 @@ runtime = ["attrs>=23", "colorama; sys_platform == 'win32'"]
 """
 
 
-def build(tmp_path, monkeypatch, hook, extra=""):
-    text = PROJECT.format(extra=extra) + textwrap.dedent(hook)
-    (tmp_path / "pyproject.toml").write_text(text)
-    (tmp_path / "demo_app").mkdir()
-    (tmp_path / "demo_app" / "__init__.py").write_text("")
-    out = tmp_path / "dist"
+def write_project(root, hook, extra=""):
+    (root / "pyproject.toml").write_text(PROJECT.format(extra=extra) + textwrap.dedent(hook))
+    (root / "demo_app").mkdir()
+    (root / "demo_app" / "__init__.py").write_text("")
+
+
+def wheel_metadata(root, monkeypatch):
+    out = root / "dist"
     out.mkdir()
-    monkeypatch.chdir(tmp_path)
+    monkeypatch.chdir(root)
     wheel = build_wheel(str(out))
     with zipfile.ZipFile(out / wheel) as zf:
         name = next(n for n in zf.namelist() if n.endswith("METADATA"))
         return zf.read(name).decode().splitlines()
+
+
+def build(tmp_path, monkeypatch, hook, extra=""):
+    write_project(tmp_path, hook, extra)
+    return wheel_metadata(tmp_path, monkeypatch)
 
 
 def requires(lines):
@@ -152,3 +160,31 @@ def test_dependency_for_another_extra_is_left_out_of_this_one(tmp_path, monkeypa
         """,
     )
     assert requires(lines) == ['sphinx; extra == "docs"']
+
+
+def test_wheel_built_from_the_sdist_has_the_same_requirements(tmp_path, monkeypatch):
+    hook = """
+        [tool.hatch.metadata.hooks.reqexpand]
+        dependencies = ["demo-app[win]; python_version >= '3.10'", {include-group = "runtime"}]
+
+        [tool.hatch.metadata.hooks.reqexpand.optional-dependencies]
+        win = ["pywin32>=306; sys_platform == 'win32'"]
+        all = ["demo-app[win]"]
+        """
+    source = tmp_path / "source"
+    source.mkdir()
+    write_project(source, hook)
+    expected = requires(wheel_metadata(source, monkeypatch))
+
+    sdist_dir = tmp_path / "sdist"
+    sdist_dir.mkdir()
+    monkeypatch.chdir(source)
+    archive = sdist_dir / build_sdist(str(sdist_dir))
+    unpacked = tmp_path / "unpacked"
+    with tarfile.open(archive) as tar:
+        tar.extractall(unpacked, filter="data")
+    (project,) = unpacked.iterdir()
+
+    from_sdist = requires(wheel_metadata(project, monkeypatch))
+    assert from_sdist == expected
+    assert not any("demo-app" in dep for dep in from_sdist)
