@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 
+from reqexpand import __version__
 from reqexpand.expand import CycleError, expand_requirements
 from reqexpand.pyproject import PyprojectError, expand_pyproject
 
@@ -31,6 +32,7 @@ def main(argv: list[str] | None = None) -> int:
             "keeping PEP 508 environment markers."
         ),
     )
+    parser.add_argument("--version", action="version", version=f"reqexpand {__version__}")
     parser.add_argument(
         "--pyproject",
         metavar="PATH",

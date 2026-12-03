@@ -1,3 +1,9 @@
+import subprocess
+import sys
+
+import pytest
+
+from reqexpand import __version__
 from reqexpand.cli import main
 
 
@@ -148,3 +154,20 @@ def test_cli_expands_a_group_in_a_file_without_a_project(tmp_path, capsys):
     (tmp_path / "pyproject.toml").write_text('[dependency-groups]\ndev = ["pytest"]\n')
     assert main(["--pyproject", str(tmp_path), "--group", "dev"]) == 0
     assert capsys.readouterr().out == "pytest\n"
+
+
+def test_cli_prints_the_version(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["--version"])
+    assert exc.value.code == 0
+    assert capsys.readouterr().out == f"reqexpand {__version__}\n"
+
+
+def test_module_entry_point_runs(tmp_path):
+    result = subprocess.run(
+        [sys.executable, "-m", "reqexpand", "--name", "my-app", "--extra", "a=x", "my-app[a]"],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0
+    assert result.stdout == "x\n"
