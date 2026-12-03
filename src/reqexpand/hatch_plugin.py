@@ -34,7 +34,9 @@ class ReqexpandMetadataHook(MetadataHookInterface):
             )
             for key, value in raw_extras.items()
         }
-        name = metadata.get("name") or self.metadata.name
+        name = metadata.get("name")
+        if not isinstance(name, str) or not name:
+            raise PyprojectError("pyproject.toml has no [project].name")
         if entries is not None:
             deps = resolve_entries(data, entries, f"{_SECTION[:-1]}.dependencies]")
             metadata["dependencies"] = expand_requirements(deps, extras, name=name)
@@ -58,9 +60,7 @@ class ReqexpandMetadataHook(MetadataHookInterface):
             raise PyprojectError(f"{_SECTION[:-1]}.optional-dependencies] must be a table")
         for key, items in value.items():
             if not isinstance(items, list):
-                raise PyprojectError(
-                    f"{_SECTION[:-1]}.optional-dependencies.{key}] must be a list"
-                )
+                raise PyprojectError(f"{_SECTION[:-1]}.optional-dependencies.{key}] must be a list")
         return value
 
 

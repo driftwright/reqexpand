@@ -93,9 +93,7 @@ def test_cli_pyproject_directory_and_explicit_requirements(tmp_path, capsys):
 
 def test_cli_pyproject_merges_extra_flags(tmp_path, capsys):
     (tmp_path / "pyproject.toml").write_text(SAMPLE_PYPROJECT)
-    code = main(
-        ["--pyproject", str(tmp_path), "--extra", "win=colorama", "my-app[win]"]
-    )
+    code = main(["--pyproject", str(tmp_path), "--extra", "win=colorama", "my-app[win]"])
     assert code == 0
     assert capsys.readouterr().out.splitlines() == ["pywin32>=306", "colorama"]
 

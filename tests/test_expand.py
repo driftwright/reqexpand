@@ -1,7 +1,7 @@
+import pytest
 from packaging.markers import Marker
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
-import pytest
 
 from reqexpand.expand import (
     CycleError,
@@ -26,7 +26,10 @@ def test_combine_markers_and_groups_or():
         'python_version >= "3.10" or python_version < "3.8"',
     )
     assert combined is not None
-    assert str(combined) == 'sys_platform == "win32" and (python_version >= "3.10" or python_version < "3.8")'
+    assert (
+        str(combined)
+        == 'sys_platform == "win32" and (python_version >= "3.10" or python_version < "3.8")'
+    )
 
 
 def test_combine_markers_skips_empty():
@@ -107,9 +110,7 @@ def test_nested_extra_combines_markers_along_the_chain():
         },
         name="my-app",
     )
-    assert str(Requirement(result[0]).marker) == (
-        'os_name == "nt" and python_version >= "3.10"'
-    )
+    assert str(Requirement(result[0]).marker) == ('os_name == "nt" and python_version >= "3.10"')
 
 
 def test_project_and_extra_names_are_normalized():
@@ -122,9 +123,7 @@ def test_project_and_extra_names_are_normalized():
 
 
 def test_empty_extra_contributes_nothing():
-    assert expand_requirements(["my-app[win]", "click"], {"win": []}, name="my-app") == [
-        "click"
-    ]
+    assert expand_requirements(["my-app[win]", "click"], {"win": []}, name="my-app") == ["click"]
 
 
 def test_unknown_extra_raises():
@@ -142,9 +141,7 @@ def test_cycle_raises():
 
 
 def test_duplicate_requirements_are_listed_once():
-    result = expand_requirements(
-        ["my-app[a,b]"], {"a": ["x"], "b": ["x", "y"]}, name="my-app"
-    )
+    result = expand_requirements(["my-app[a,b]"], {"a": ["x"], "b": ["x", "y"]}, name="my-app")
     assert result == ["x", "y"]
 
 

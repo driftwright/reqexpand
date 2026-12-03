@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-try:
+if sys.version_info >= (3, 11):
     import tomllib
-except ModuleNotFoundError:  # Python 3.10
+else:
     import tomli as tomllib
 
 from reqexpand.expand import CycleError, expand_requirements, normalize_extra
@@ -63,9 +64,7 @@ def optional_dependencies(data: Mapping) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for key, value in extras.items():
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-            raise PyprojectError(
-                f"[project.optional-dependencies.{key}] must be a list of strings"
-            )
+            raise PyprojectError(f"[project.optional-dependencies.{key}] must be a list of strings")
         out[str(key)] = list(value)
     return out
 
@@ -140,8 +139,7 @@ def resolve_entries(
             resolved.extend(resolve_dependency_group(data, included, stack))
             continue
         raise PyprojectError(
-            f"{label}[{index}] must be a requirement string "
-            'or a table {include-group = "..."}'
+            f'{label}[{index}] must be a requirement string or a table {{include-group = "..."}}'
         )
     return resolved
 

@@ -1,4 +1,3 @@
-import os
 import textwrap
 import zipfile
 
@@ -6,7 +5,7 @@ import pytest
 
 pytest.importorskip("hatchling")
 
-from hatchling.build import build_wheel  # noqa: E402
+from hatchling.build import build_wheel
 
 PROJECT = """\
 [build-system]
