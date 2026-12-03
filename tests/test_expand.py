@@ -177,3 +177,42 @@ def test_unknown_extra_lists_the_known_ones():
 def test_unknown_extra_with_no_extras_defined():
     with pytest.raises(ValueError, match=r"\(known extras: none\)"):
         expand_requirements(["my-app[win]"], {}, name="my-app")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "h2>=3,<5",
+        "pytest >= 7.0",
+        "build (>=1.2.1,<2.0.0)",
+        "PySocks>=1.5.6, !=1.5.7",
+        "colorama; os_name=='nt'",
+        "coverage[toml] >=7.13,<8.0",
+        "my-app>=1",
+    ],
+)
+def test_requirements_that_need_no_change_are_kept_as_written(text):
+    assert expand_requirements([text], {"win": ["x"]}, name="my-app") == [text]
+
+
+def test_expanded_dependency_is_kept_as_written_when_its_marker_stays():
+    extras = {"a": ["h2>=3,<5", "tomli; python_version<'3.11'"]}
+    assert expand_requirements(["my-app[a]"], extras, name="my-app") == [
+        "h2>=3,<5",
+        "tomli; python_version<'3.11'",
+    ]
+
+
+def test_expanded_dependency_is_rewritten_when_its_marker_changes():
+    extras = {"a": ["h2>=3,<5", "tomli; python_version<'3.11'"]}
+    result = expand_requirements(["my-app[a]; os_name=='nt'"], extras, name="my-app")
+    assert result == [
+        'h2>=3,<5; os_name == "nt"',
+        'tomli; os_name == "nt" and python_version < "3.11"',
+    ]
+
+
+def test_url_requirement_gets_the_combined_marker():
+    extras = {"a": ["tool @ https://example.com/tool.zip"]}
+    result = expand_requirements(["my-app[a]; os_name=='nt'"], extras, name="my-app")
+    assert result == ['tool @ https://example.com/tool.zip ; os_name == "nt"']

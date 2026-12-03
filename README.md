@@ -146,9 +146,13 @@ Pass a requirement to expand just that one:
 ```console
 $ reqexpand --pyproject . 'my-app[all]'
 pywin32>=306
-colorama; python_version < "3.12"
+colorama; python_version < '3.12'
 sphinx>=7
 ```
+
+Requirements that need no change are printed exactly as written (note the
+single quotes above, copied from `pyproject.toml`). Only a requirement whose
+marker had to be combined is rewritten, and then only its marker.
 
 **Dependency groups.** Flatten a group for a CI job. `include-group` is
 followed, the project's `docs` extra is expanded, and `coverage[toml]`

@@ -79,7 +79,9 @@ def expand_requirements(
 
     Only extras on requirements whose distribution name matches *name*
     (PEP 503 normalization) are expanded. Other requirements are returned
-    unchanged, including third-party extras such as ``coverage[toml]``.
+    unchanged and as written, including third-party extras such as
+    ``coverage[toml]``; so is an expanded dependency whose marker did not
+    have to change.
     A version specifier or URL on an expanded requirement is dropped,
     since the project is being replaced by its own dependencies. Exact
     duplicates in the result are listed once.
@@ -93,8 +95,7 @@ def expand_requirements(
     extra_map = {normalize_extra(key): list(value) for key, value in extras.items()}
     expanded: list[str] = []
     for raw in requirements:
-        for item in _expand_one(_parse(raw, "requirement"), raw, extra_map, project, ()):
-            text = _format(item)
+        for text in _expand_one(_parse(raw, "requirement"), raw, extra_map, project, ()):
             if text not in expanded:
                 expanded.append(text)
     return expanded
@@ -131,10 +132,12 @@ def _expand_one(
     extra_map: Mapping[str, Sequence[str]],
     project: str,
     stack: tuple[str, ...],
-) -> list[Requirement]:
+    changed: bool = False,
+) -> list[str]:
     if canonicalize_name(req.name) != project or not req.extras:
-        return [req]
-    out: list[Requirement] = []
+        # Keep the text as written unless its marker had to change.
+        return [_with_marker(req, raw) if changed else raw.strip()]
+    out: list[str] = []
     for extra in _extras_in_declaration_order(req, raw):
         key = normalize_extra(extra)
         if key not in extra_map:
@@ -149,10 +152,20 @@ def _expand_one(
             settled = resolve_extra(dep.marker, key)
             if settled is False:
                 continue
-            dep.marker = combine_markers(req.marker, settled)
-            out.extend(_expand_one(dep, dep_str, extra_map, project, (*stack, key)))
+            combined = combine_markers(req.marker, settled)
+            altered = _marker_text(combined) != _marker_text(dep.marker)
+            dep.marker = combined
+            out.extend(_expand_one(dep, dep_str, extra_map, project, (*stack, key), altered))
     return out
 
 
-def _format(req: Requirement) -> str:
-    return str(req)
+def _with_marker(req: Requirement, raw: str) -> str:
+    """Write *req* with its current marker, keeping the rest of *raw* as written."""
+    if req.url is not None:
+        return str(req)
+    head = raw.split(";", 1)[0].strip()
+    return head if req.marker is None else f"{head}; {req.marker}"
+
+
+def _marker_text(marker: Marker | None) -> str:
+    return "" if marker is None else str(marker)

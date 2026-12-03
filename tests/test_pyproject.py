@@ -216,7 +216,7 @@ def test_group_without_project_table_needs_no_name(tmp_path):
     )
     assert expand_pyproject(tmp_path, group="dev") == [
         "pytest",
-        'colorama; sys_platform == "win32"',
+        "colorama; sys_platform == 'win32'",
     ]
 
 
