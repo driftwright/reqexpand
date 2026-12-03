@@ -224,3 +224,14 @@ def test_project_table_without_name_still_raises_for_a_group(tmp_path):
     _write(tmp_path, '[project]\nversion = "1"\n[dependency-groups]\ndev = ["pytest"]\n')
     with pytest.raises(PyprojectError, match=r"no \[project\]\.name"):
         expand_pyproject(tmp_path, group="dev")
+
+
+def test_unknown_group_lists_the_known_ones(tmp_path):
+    _write(tmp_path, '[dependency-groups]\ntest = ["pytest"]\ndocs = ["sphinx"]\n')
+    with pytest.raises(PyprojectError, match=r"\(known groups: docs, test\)"):
+        expand_pyproject(tmp_path, group="tests")
+
+
+def test_group_names_are_matched_normalized(tmp_path):
+    _write(tmp_path, '[dependency-groups]\nDev_Tools = ["ruff"]\n')
+    assert expand_pyproject(tmp_path, group="dev.tools") == ["ruff"]

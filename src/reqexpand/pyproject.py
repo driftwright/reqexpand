@@ -110,7 +110,8 @@ def resolve_dependency_group(
     groups = dependency_groups(data)
     key = normalize_extra(name)
     if key not in groups:
-        raise PyprojectError(f"unknown dependency group {name!r}")
+        known = ", ".join(sorted(groups)) or "none"
+        raise PyprojectError(f"unknown dependency group {name!r} (known groups: {known})")
     if key in _stack:
         raise CycleError(f"cycle in dependency groups: {' -> '.join((*_stack, key))}")
     return resolve_entries(data, groups[key], f"[dependency-groups.{name}]", (*_stack, key))
