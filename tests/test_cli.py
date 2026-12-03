@@ -98,3 +98,47 @@ def test_cli_pyproject_missing_file(tmp_path, capsys):
     code = main(["--pyproject", str(tmp_path / "nope.toml")])
     assert code == 1
     assert "no pyproject.toml" in capsys.readouterr().err
+
+
+GROUPS_PYPROJECT = """
+[project]
+name = "my-app"
+
+[project.optional-dependencies]
+win = ["pywin32>=306"]
+
+[dependency-groups]
+dev = [
+    "pytest>=7",
+    "my-app[win]; sys_platform == 'win32'",
+]
+"""
+
+
+def test_cli_expands_a_dependency_group(tmp_path, capsys):
+    (tmp_path / "pyproject.toml").write_text(GROUPS_PYPROJECT)
+    code = main(["--pyproject", str(tmp_path), "--group", "dev"])
+    assert code == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "pytest>=7",
+        'pywin32>=306; sys_platform == "win32"',
+    ]
+
+
+def test_cli_group_requires_pyproject():
+    try:
+        main(["--group", "dev", "--name", "my-app", "pytest"])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError("expected argparse to exit")
+
+
+def test_cli_rejects_group_and_requirements(tmp_path):
+    (tmp_path / "pyproject.toml").write_text(GROUPS_PYPROJECT)
+    try:
+        main(["--pyproject", str(tmp_path), "--group", "dev", "pytest"])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError("expected argparse to exit")

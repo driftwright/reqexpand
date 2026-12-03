@@ -10,7 +10,7 @@ try:
 except ModuleNotFoundError:  # Python 3.10
     import tomli as tomllib
 
-from reqexpand.expand import expand_requirements, normalize_extra
+from reqexpand.expand import CycleError, expand_requirements, normalize_extra
 
 
 class PyprojectError(ValueError):
@@ -85,22 +85,82 @@ def merge_extras(
     return merged
 
 
+def dependency_groups(data: Mapping) -> dict[str, list]:
+    """Return the raw ``[dependency-groups]`` table, keyed by normalized name."""
+    raw = data.get("dependency-groups") or {}
+    if not isinstance(raw, Mapping):
+        raise PyprojectError("[dependency-groups] must be a table")
+    out: dict[str, list] = {}
+    for key, value in raw.items():
+        if not isinstance(value, list):
+            raise PyprojectError(f"[dependency-groups.{key}] must be a list")
+        out[normalize_extra(str(key))] = list(value)
+    return out
+
+
+def resolve_dependency_group(
+    data: Mapping,
+    name: str,
+    _stack: tuple[str, ...] = (),
+) -> list[str]:
+    """Flatten a PEP 735 dependency group, following ``include-group`` entries.
+
+    A cycle raises :class:`CycleError`. Unknown groups and malformed
+    entries raise :class:`PyprojectError`.
+    """
+    groups = dependency_groups(data)
+    key = normalize_extra(name)
+    if key not in groups:
+        raise PyprojectError(f"unknown dependency group {name!r}")
+    if key in _stack:
+        raise CycleError(f"cycle in dependency groups: {' -> '.join((*_stack, key))}")
+    resolved: list[str] = []
+    for index, item in enumerate(groups[key]):
+        if isinstance(item, str):
+            resolved.append(item)
+            continue
+        if isinstance(item, Mapping) and set(item.keys()) == {"include-group"}:
+            included = item["include-group"]
+            if not isinstance(included, str) or not included.strip():
+                raise PyprojectError(
+                    f"[dependency-groups.{name}][{index}].include-group "
+                    "must be a group name"
+                )
+            resolved.extend(resolve_dependency_group(data, included, (*_stack, key)))
+            continue
+        raise PyprojectError(
+            f"[dependency-groups.{name}][{index}] must be a requirement "
+            "string or a table {{include-group = \"...\"}}"
+        )
+    return resolved
+
+
 def expand_pyproject(
     path: str | Path,
     requirements: Sequence[str] | None = None,
     *,
     extras: Mapping[str, Sequence[str]] | None = None,
     name: str | None = None,
+    group: str | None = None,
 ) -> list[str]:
     """Expand requirements using extras declared in *path*.
 
     *name* defaults to ``[project].name``. *requirements* defaults to
-    ``[project].dependencies``. Explicit *extras* are appended to
+    ``[project].dependencies``, or to the named PEP 735 dependency
+    group when *group* is set. *requirements* and *group* cannot both
+    be passed. Explicit *extras* are appended to
     ``[project.optional-dependencies]`` of the same name; the existing
     ``expand_requirements`` mapping is otherwise unchanged.
     """
     data = load_pyproject(path)
     project = name if name is not None else project_name(data)
-    reqs = list(requirements) if requirements is not None else project_dependencies(data)
+    if group is not None and requirements is not None:
+        raise PyprojectError("pass requirements or group, not both")
+    if group is not None:
+        reqs = resolve_dependency_group(data, group)
+    elif requirements is not None:
+        reqs = list(requirements)
+    else:
+        reqs = project_dependencies(data)
     mapping = merge_extras(optional_dependencies(data), extras)
     return expand_requirements(reqs, mapping, name=project)

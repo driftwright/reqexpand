@@ -86,6 +86,21 @@ reqexpand --pyproject . 'my-app[win]; sys_platform == "win32"'
 `--name` defaults to `[project].name` when `--pyproject` is used. `--extra`
 still works and is appended to the extras from the file.
 
+PEP 735 dependency groups in the same file can be expanded instead of
+`[project].dependencies`. Local extras inside a group are still expanded,
+and `{include-group = "..."}` entries are followed. A cycle raises
+`CycleError`.
+
+```python
+expand_pyproject("pyproject.toml", group="dev")
+```
+
+```bash
+reqexpand --pyproject pyproject.toml --group dev
+```
+
+`--group` cannot be combined with requirement arguments.
+
 ## Tests
 
 ```bash

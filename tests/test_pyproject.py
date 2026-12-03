@@ -126,3 +126,84 @@ def test_expand_requirements_still_works_without_a_file():
         name="my-app",
     )
     assert str(Requirement(result[0]).marker) == 'sys_platform == "win32"'
+
+
+GROUPS = """
+[project]
+name = "my-app"
+
+[project.optional-dependencies]
+win = ["pywin32>=306"]
+
+[dependency-groups]
+test = ["pytest>=7", "coverage[toml]"]
+docs = ["sphinx"]
+dev = [
+    {include-group = "test"},
+    {include-group = "docs"},
+    "ruff",
+    "my-app[win]; sys_platform == 'win32'",
+]
+cycle-a = [
+    {include-group = "cycle-b"},
+]
+cycle-b = [
+    {include-group = "cycle-a"},
+]
+"""
+
+
+def test_resolve_dependency_group_includes_and_preserves_order(tmp_path):
+    from reqexpand.pyproject import resolve_dependency_group
+
+    data = load_pyproject(_write(tmp_path, GROUPS))
+    assert resolve_dependency_group(data, "dev") == [
+        "pytest>=7",
+        "coverage[toml]",
+        "sphinx",
+        "ruff",
+        "my-app[win]; sys_platform == 'win32'",
+    ]
+
+
+def test_expand_pyproject_group_expands_local_extras(tmp_path):
+    path = _write(tmp_path, GROUPS)
+    result = expand_pyproject(path, group="dev")
+    names = [canonicalize_name(Requirement(item).name) for item in result]
+    assert names == ["pytest", "coverage", "sphinx", "ruff", "pywin32"]
+    assert result[1] == "coverage[toml]"
+    assert str(Requirement(result[-1]).marker) == 'sys_platform == "win32"'
+
+
+def test_expand_pyproject_rejects_requirements_and_group(tmp_path):
+    path = _write(tmp_path, GROUPS)
+    with pytest.raises(PyprojectError, match="requirements or group"):
+        expand_pyproject(path, ["pytest"], group="test")
+
+
+def test_unknown_dependency_group_raises(tmp_path):
+    from reqexpand.pyproject import resolve_dependency_group
+
+    data = load_pyproject(_write(tmp_path, GROUPS))
+    with pytest.raises(PyprojectError, match="unknown dependency group 'lint'"):
+        resolve_dependency_group(data, "lint")
+
+
+def test_dependency_group_cycle_raises(tmp_path):
+    from reqexpand.expand import CycleError
+    from reqexpand.pyproject import resolve_dependency_group
+
+    data = load_pyproject(_write(tmp_path, GROUPS))
+    with pytest.raises(CycleError, match="cycle in dependency groups"):
+        resolve_dependency_group(data, "cycle-a")
+
+
+def test_invalid_dependency_group_entry_raises(tmp_path):
+    from reqexpand.pyproject import resolve_dependency_group
+
+    path = _write(
+        tmp_path,
+        '[project]\nname = "my-app"\n[dependency-groups]\ndev = [{path = "./vendor"}]\n',
+    )
+    with pytest.raises(PyprojectError, match="must be a requirement string"):
+        resolve_dependency_group(load_pyproject(path), "dev")

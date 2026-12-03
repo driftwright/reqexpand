@@ -45,6 +45,14 @@ def main(argv: list[str] | None = None) -> int:
         "(required unless --pyproject is given)",
     )
     parser.add_argument(
+        "--group",
+        metavar="NAME",
+        help=(
+            "expand a PEP 735 [dependency-groups] entry instead of "
+            "[project].dependencies (requires --pyproject)"
+        ),
+    )
+    parser.add_argument(
         "--extra",
         action="append",
         default=[],
@@ -63,6 +71,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     extras = _parse_extras(parser, args.extras)
 
+    if args.group and args.pyproject is None:
+        parser.error("--group requires --pyproject")
+    if args.group and args.requirements:
+        parser.error("pass --group or requirement arguments, not both")
+
     if args.pyproject is None:
         if not args.name:
             parser.error("--name is required unless --pyproject is given")
@@ -80,6 +93,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.requirements or None,
                 extras=extras or None,
                 name=args.name,
+                group=args.group,
             )
         except (CycleError, PyprojectError, ValueError) as exc:
             print(f"reqexpand: {exc}", file=sys.stderr)
