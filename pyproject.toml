@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "reqexpand"
+version = "0.1.0"
+description = "Expand package extras without dropping PEP 508 environment markers."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [{ name = "driftwright" }]
+keywords = ["packaging", "pep508", "markers", "extras", "requirements"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Libraries",
+]
+dependencies = ["packaging>=23"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+reqexpand = "reqexpand.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/driftwright/reqexpand"
+Issues = "https://github.com/driftwright/reqexpand/issues"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
