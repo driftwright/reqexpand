@@ -101,6 +101,41 @@ reqexpand --pyproject pyproject.toml --group dev
 
 `--group` cannot be combined with requirement arguments.
 
+## Hatch
+
+A Hatch metadata hook can write the expanded lists into the built
+metadata, so a wheel never contains a self-referencing requirement such as
+`my-app[win]`. Make the fields dynamic and describe them under the hook
+table:
+
+```toml
+[build-system]
+requires = ["hatchling", "reqexpand"]
+build-backend = "hatchling.build"
+
+[project]
+name = "my-app"
+dynamic = ["dependencies", "optional-dependencies"]
+
+[dependency-groups]
+runtime = ["attrs>=23", "colorama; sys_platform == 'win32'"]
+
+[tool.hatch.metadata.hooks.reqexpand]
+dependencies = [{ include-group = "runtime" }]
+
+[tool.hatch.metadata.hooks.reqexpand.optional-dependencies]
+win = ["pywin32>=306; sys_platform == 'win32'"]
+all = ["my-app[win]", { include-group = "runtime" }]
+```
+
+Hatch requires a field to be either static or dynamic, so the lists live in
+the hook table, not in `[project]`. Entries may name the project's own
+extras and may use `{include-group = "..."}` to pull in a PEP 735 group
+from `[dependency-groups]`. Parent markers are combined with each
+replaced requirement's marker as described above. If `dependencies` is
+left out of the hook table, it is not touched. Unknown extras, unknown
+groups, and cycles fail the build with the same errors as the library.
+
 ## Tests
 
 ```bash
