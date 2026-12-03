@@ -9,6 +9,8 @@ from packaging.markers import Marker
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 
+from reqexpand.extra_marker import resolve_extra
+
 _EXTRA_SEP = re.compile(r"[-_.]+")
 
 
@@ -141,7 +143,10 @@ def _expand_one(
             raise CycleError(f"cycle in extras: {' -> '.join((*stack, key))}")
         for dep_str in extra_map[key]:
             dep = _parse(dep_str, f"requirement in extra {key!r}")
-            dep.marker = combine_markers(req.marker, dep.marker)
+            settled = resolve_extra(dep.marker, key)
+            if settled is False:
+                continue
+            dep.marker = combine_markers(req.marker, settled)
             out.extend(_expand_one(dep, dep_str, extra_map, project, (*stack, key)))
     return out
 

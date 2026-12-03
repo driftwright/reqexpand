@@ -8,7 +8,8 @@ First release.
   dependencies and combines the parent marker with each dependency's own
   marker using `and`. Nested extras are followed, cycles raise `CycleError`,
   unknown extras raise `ValueError`, and third-party extras are left alone.
-  Duplicate results are listed once, and invalid requirement strings are
+  `extra == "..."` clauses on an extra's own dependencies are settled
+  for the extra being expanded. Duplicate results are listed once, and invalid requirement strings are
   reported with the string and the extra they came from.
 - `expand_pyproject` reads `[project]`, `[project.optional-dependencies]` and
   PEP 735 `[dependency-groups]` (including `include-group`) from a

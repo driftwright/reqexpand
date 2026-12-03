@@ -41,6 +41,13 @@ expand_requirements(
 # ['pywin32>=306; sys_platform == "win32" and python_version >= "3.10"']
 ```
 
+A dependency listed under an extra may carry its own `extra == "..."`
+clause, as it does in built wheel metadata. Once the extra is expanded into
+plain requirements that clause would be evaluated with no extra and the
+requirement would never install, so it is settled first: `x; extra == "a"`
+under extra `a` becomes `x`, `x; extra == "a" and os_name == "nt"` becomes
+`x; os_name == "nt"`, and a dependency tied to a different extra is left out.
+
 `name` is the local project. Only extras on requirements of that project
 (after PEP 503 name normalization) are expanded. Nested extras are expanded
 too; a cycle raises `CycleError`, and an unknown extra raises `ValueError`.
