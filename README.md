@@ -45,6 +45,25 @@ expand_requirements(
 (after PEP 503 name normalization) are expanded. Nested extras are expanded
 too; a cycle raises `CycleError`, and an unknown extra raises `ValueError`.
 
+To take extras from the project's `pyproject.toml` instead of passing the
+mapping by hand:
+
+```python
+from reqexpand import expand_pyproject
+
+# uses [project].name, [project].dependencies, and
+# [project.optional-dependencies]
+expand_pyproject("pyproject.toml")
+
+# explicit requirements, extras from the file
+expand_pyproject("pyproject.toml", ["my-app[win]; sys_platform == 'win32'"])
+```
+
+`expand_pyproject` also accepts a directory that contains `pyproject.toml`.
+Pass `extras=` to append more dependencies to the extras declared in the
+file, and `name=` to override `[project].name`. The original
+`expand_requirements` API is unchanged.
+
 ## Command line
 
 ```bash
@@ -55,6 +74,17 @@ reqexpand --name my-app --extra 'win=pywin32>=306' \
 
 Pass `--extra NAME=REQUIREMENT` once per dependency. Repeating the extra
 name appends another dependency.
+
+Read extras and, unless you pass requirements yourself, `[project].dependencies`
+from a `pyproject.toml`:
+
+```bash
+reqexpand --pyproject pyproject.toml
+reqexpand --pyproject . 'my-app[win]; sys_platform == "win32"'
+```
+
+`--name` defaults to `[project].name` when `--pyproject` is used. `--extra`
+still works and is appended to the extras from the file.
 
 ## Tests
 

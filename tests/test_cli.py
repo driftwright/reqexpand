@@ -44,3 +44,57 @@ def test_cli_rejects_malformed_extra():
         assert exc.code == 2
     else:
         raise AssertionError("expected argparse to exit")
+
+
+SAMPLE_PYPROJECT = """
+[project]
+name = "my-app"
+dependencies = [
+    "click>=8",
+    "my-app[win]; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+win = ["pywin32>=306"]
+"""
+
+
+def test_cli_requires_name_without_pyproject():
+    try:
+        main(["my-app[win]"])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError("expected argparse to exit")
+
+
+def test_cli_reads_extras_from_pyproject(tmp_path, capsys):
+    path = tmp_path / "pyproject.toml"
+    path.write_text(SAMPLE_PYPROJECT)
+    code = main(["--pyproject", str(path)])
+    assert code == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "click>=8"
+    assert lines[1] == 'pywin32>=306; sys_platform == "win32"'
+
+
+def test_cli_pyproject_directory_and_explicit_requirements(tmp_path, capsys):
+    (tmp_path / "pyproject.toml").write_text(SAMPLE_PYPROJECT)
+    code = main(["--pyproject", str(tmp_path), "my-app[win]"])
+    assert code == 0
+    assert capsys.readouterr().out.strip() == "pywin32>=306"
+
+
+def test_cli_pyproject_merges_extra_flags(tmp_path, capsys):
+    (tmp_path / "pyproject.toml").write_text(SAMPLE_PYPROJECT)
+    code = main(
+        ["--pyproject", str(tmp_path), "--extra", "win=colorama", "my-app[win]"]
+    )
+    assert code == 0
+    assert capsys.readouterr().out.splitlines() == ["pywin32>=306", "colorama"]
+
+
+def test_cli_pyproject_missing_file(tmp_path, capsys):
+    code = main(["--pyproject", str(tmp_path / "nope.toml")])
+    assert code == 1
+    assert "no pyproject.toml" in capsys.readouterr().err
