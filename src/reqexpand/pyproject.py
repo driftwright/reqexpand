@@ -114,23 +114,34 @@ def resolve_dependency_group(
         raise PyprojectError(f"unknown dependency group {name!r}")
     if key in _stack:
         raise CycleError(f"cycle in dependency groups: {' -> '.join((*_stack, key))}")
+    return resolve_entries(data, groups[key], f"[dependency-groups.{name}]", (*_stack, key))
+
+
+def resolve_entries(
+    data: Mapping,
+    entries: Sequence,
+    label: str,
+    stack: tuple[str, ...] = (),
+) -> list[str]:
+    """Flatten requirement strings and ``{include-group = ...}`` tables.
+
+    *label* names the list in error messages. *stack* holds the groups
+    being resolved, so that a cycle can be reported.
+    """
     resolved: list[str] = []
-    for index, item in enumerate(groups[key]):
+    for index, item in enumerate(entries):
         if isinstance(item, str):
             resolved.append(item)
             continue
         if isinstance(item, Mapping) and set(item.keys()) == {"include-group"}:
             included = item["include-group"]
             if not isinstance(included, str) or not included.strip():
-                raise PyprojectError(
-                    f"[dependency-groups.{name}][{index}].include-group "
-                    "must be a group name"
-                )
-            resolved.extend(resolve_dependency_group(data, included, (*_stack, key)))
+                raise PyprojectError(f"{label}[{index}].include-group must be a group name")
+            resolved.extend(resolve_dependency_group(data, included, stack))
             continue
         raise PyprojectError(
-            f"[dependency-groups.{name}][{index}] must be a requirement "
-            "string or a table {{include-group = \"...\"}}"
+            f"{label}[{index}] must be a requirement string "
+            'or a table {include-group = "..."}'
         )
     return resolved
 
