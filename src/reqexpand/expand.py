@@ -6,7 +6,7 @@ import re
 from collections.abc import Mapping, Sequence
 
 from packaging.markers import Marker
-from packaging.requirements import Requirement
+from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 
 _EXTRA_SEP = re.compile(r"[-_.]+")
@@ -78,6 +78,9 @@ def expand_requirements(
     Only extras on requirements whose distribution name matches *name*
     (PEP 503 normalization) are expanded. Other requirements are returned
     unchanged, including third-party extras such as ``coverage[toml]``.
+    A version specifier or URL on an expanded requirement is dropped,
+    since the project is being replaced by its own dependencies. Exact
+    duplicates in the result are listed once.
 
     The marker on a parent requirement is combined with each expanded
     dependency's own marker using ``and``. Nested extras of *name* are
@@ -88,9 +91,20 @@ def expand_requirements(
     extra_map = {normalize_extra(key): list(value) for key, value in extras.items()}
     expanded: list[str] = []
     for raw in requirements:
-        for item in _expand_one(Requirement(raw), raw, extra_map, project, ()):
-            expanded.append(_format(item))
+        for item in _expand_one(_parse(raw, "requirement"), raw, extra_map, project, ()):
+            text = _format(item)
+            if text not in expanded:
+                expanded.append(text)
     return expanded
+
+
+def _parse(raw: str, where: str) -> Requirement:
+    """Parse *raw*, naming the offending string and its place in errors."""
+    try:
+        return Requirement(raw)
+    except InvalidRequirement as exc:
+        reason = str(exc).splitlines()[0]
+        raise InvalidRequirement(f"invalid {where}: {raw!r} ({reason})") from None
 
 
 _EXTRAS_CLAUSE = re.compile(r"\[([^\]]+)\]")
@@ -126,7 +140,7 @@ def _expand_one(
         if key in stack:
             raise CycleError(f"cycle in extras: {' -> '.join((*stack, key))}")
         for dep_str in extra_map[key]:
-            dep = Requirement(dep_str)
+            dep = _parse(dep_str, f"requirement in extra {key!r}")
             dep.marker = combine_markers(req.marker, dep.marker)
             out.extend(_expand_one(dep, dep_str, extra_map, project, (*stack, key)))
     return out

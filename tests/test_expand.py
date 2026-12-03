@@ -139,3 +139,34 @@ def test_cycle_raises():
             {"win": ["my-app[cli]"], "cli": ["my-app[win]"]},
             name="my-app",
         )
+
+
+def test_duplicate_requirements_are_listed_once():
+    result = expand_requirements(
+        ["my-app[a,b]"], {"a": ["x"], "b": ["x", "y"]}, name="my-app"
+    )
+    assert result == ["x", "y"]
+
+
+def test_same_requirement_with_different_markers_is_kept():
+    result = expand_requirements(
+        ["my-app[a]", "my-app[b]; os_name == 'nt'"],
+        {"a": ["x"], "b": ["x"]},
+        name="my-app",
+    )
+    assert result == ["x", 'x; os_name == "nt"']
+
+
+def test_invalid_requirement_names_the_string():
+    with pytest.raises(ValueError, match=r"invalid requirement: 'bad req!!' \(Expected"):
+        expand_requirements(["bad req!!"], {}, name="my-app")
+
+
+def test_invalid_extra_dependency_names_the_extra():
+    with pytest.raises(ValueError, match="invalid requirement in extra 'win': 'not ok!'"):
+        expand_requirements(["my-app[win]"], {"win": ["not ok!"]}, name="my-app")
+
+
+def test_version_specifier_on_self_requirement_is_dropped():
+    result = expand_requirements(["my-app[a]>=1"], {"a": ["x"]}, name="my-app")
+    assert result == ["x"]
