@@ -156,7 +156,8 @@ def expand_pyproject(
 ) -> list[str]:
     """Expand requirements using extras declared in *path*.
 
-    *name* defaults to ``[project].name``. *requirements* defaults to
+    *name* defaults to ``[project].name``; a file with no ``[project]``
+    table has no local extras, so *name* is not needed there. *requirements* defaults to
     ``[project].dependencies``, or to the named PEP 735 dependency
     group when *group* is set. *requirements* and *group* cannot both
     be passed. Explicit *extras* are appended to
@@ -164,7 +165,14 @@ def expand_pyproject(
     ``expand_requirements`` mapping is otherwise unchanged.
     """
     data = load_pyproject(path)
-    project = name if name is not None else project_name(data)
+    if name is not None:
+        project = name
+    elif "project" in data:
+        project = project_name(data)
+    else:
+        # A file with only [dependency-groups] has no local project, so
+        # there are no extras to expand and any name will do.
+        project = ""
     if group is not None and requirements is not None:
         raise PyprojectError("pass requirements or group, not both")
     if group is not None:

@@ -207,3 +207,20 @@ def test_invalid_dependency_group_entry_raises(tmp_path):
     )
     with pytest.raises(PyprojectError, match="must be a requirement string"):
         resolve_dependency_group(load_pyproject(path), "dev")
+
+
+def test_group_without_project_table_needs_no_name(tmp_path):
+    _write(
+        tmp_path,
+        '[dependency-groups]\ndev = ["pytest", "colorama; sys_platform == \'win32\'"]\n',
+    )
+    assert expand_pyproject(tmp_path, group="dev") == [
+        "pytest",
+        'colorama; sys_platform == "win32"',
+    ]
+
+
+def test_project_table_without_name_still_raises_for_a_group(tmp_path):
+    _write(tmp_path, '[project]\nversion = "1"\n[dependency-groups]\ndev = ["pytest"]\n')
+    with pytest.raises(PyprojectError, match=r"no \[project\]\.name"):
+        expand_pyproject(tmp_path, group="dev")

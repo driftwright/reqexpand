@@ -142,3 +142,9 @@ def test_cli_rejects_group_and_requirements(tmp_path):
         assert exc.code == 2
     else:
         raise AssertionError("expected argparse to exit")
+
+
+def test_cli_expands_a_group_in_a_file_without_a_project(tmp_path, capsys):
+    (tmp_path / "pyproject.toml").write_text('[dependency-groups]\ndev = ["pytest"]\n')
+    assert main(["--pyproject", str(tmp_path), "--group", "dev"]) == 0
+    assert capsys.readouterr().out == "pytest\n"

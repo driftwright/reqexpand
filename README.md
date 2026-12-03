@@ -99,7 +99,9 @@ expand_pyproject("pyproject.toml", group="dev")
 reqexpand --pyproject pyproject.toml --group dev
 ```
 
-`--group` cannot be combined with requirement arguments.
+`--group` cannot be combined with requirement arguments. A file that has
+only `[dependency-groups]` and no `[project]` table works too; there are no
+local extras to expand, so `--name` is not needed.
 
 ## Hatch
 
