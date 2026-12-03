@@ -110,6 +110,74 @@ reqexpand --pyproject pyproject.toml --group dev
 only `[dependency-groups]` and no `[project]` table works too; there are no
 local extras to expand, so `--name` is not needed.
 
+## Examples
+
+The first two start from this `pyproject.toml`:
+
+```toml
+[project]
+name = "my-app"
+version = "1.0"
+dependencies = ["click>=8", "my-app[win]; sys_platform == 'win32'"]
+
+[project.optional-dependencies]
+win = ["pywin32>=306", "colorama; python_version < '3.12'"]
+docs = ["sphinx>=7"]
+all = ["my-app[win,docs]"]
+
+[dependency-groups]
+test = ["pytest>=7", "my-app[docs]", "coverage[toml]"]
+lint = ["ruff"]
+ci = [{ include-group = "test" }, { include-group = "lint" }]
+```
+
+**Extras.** The project's own dependencies, with the `win` extra replaced and
+its marker kept and combined with the extra's own:
+
+```console
+$ reqexpand --pyproject .
+click>=8
+pywin32>=306; sys_platform == "win32"
+colorama; sys_platform == "win32" and python_version < "3.12"
+```
+
+Pass a requirement to expand just that one:
+
+```console
+$ reqexpand --pyproject . 'my-app[all]'
+pywin32>=306
+colorama; python_version < "3.12"
+sphinx>=7
+```
+
+**Dependency groups.** Flatten a group for a CI job. `include-group` is
+followed, the project's `docs` extra is expanded, and `coverage[toml]`
+is a third-party extra, so it is left as it is:
+
+```console
+$ reqexpand --pyproject . --group ci > requirements-ci.txt
+$ cat requirements-ci.txt
+pytest>=7
+sphinx>=7
+coverage[toml]
+ruff
+$ pip install -r requirements-ci.txt
+```
+
+**Hatch.** Move `dependencies` and the extras into the hook table described
+in the next section (and list both as `dynamic`), and the built wheel carries
+no `my-app[...]` requirement:
+
+```text
+Requires-Dist: click>=8
+Requires-Dist: colorama; sys_platform == 'win32' and python_version < '3.12'
+Requires-Dist: pywin32>=306; sys_platform == 'win32'
+Provides-Extra: all
+Requires-Dist: colorama; (python_version < '3.12') and extra == 'all'
+Requires-Dist: pywin32>=306; extra == 'all'
+Requires-Dist: sphinx>=7; extra == 'all'
+```
+
 ## Hatch
 
 A Hatch metadata hook can write the expanded lists into the built
