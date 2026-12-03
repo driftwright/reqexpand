@@ -210,7 +210,9 @@ the hook table, not in `[project]`. Entries may name the project's own
 extras and may use `{include-group = "..."}` to pull in a PEP 735 group
 from `[dependency-groups]`. Parent markers are combined with each
 replaced requirement's marker as described above. If `dependencies` is
-left out of the hook table, it is not touched. Unknown extras, unknown
+left out of the hook table, it is not touched. An `extra == "..."` clause on
+an extra's own requirement is dropped, since Hatch adds that clause itself,
+and a requirement tied to a different extra is left out of this one. Unknown extras, unknown
 groups, and cycles fail the build with the same errors as the library.
 
 ## Tests

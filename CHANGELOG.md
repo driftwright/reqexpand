@@ -17,4 +17,5 @@ First release.
 - `reqexpand` command line (also `python -m reqexpand`) with `--pyproject`,
   `--group`, `--name`, `--extra` and `--version`.
 - Hatch metadata hook (`[tool.hatch.metadata.hooks.reqexpand]`) that writes
-  flattened `dependencies` and `optional-dependencies` into built metadata.
+  flattened `dependencies` and `optional-dependencies` into built metadata,
+  without repeating the `extra == "..."` clause Hatch adds itself.

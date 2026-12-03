@@ -122,3 +122,33 @@ def test_hook_without_dependencies_leaves_them_alone(tmp_path, monkeypatch):
         """,
     )
     assert requires(lines) == ['sphinx; extra == "docs"']
+
+
+def test_own_extra_clause_is_not_repeated_in_metadata(tmp_path, monkeypatch):
+    lines = build(
+        tmp_path,
+        monkeypatch,
+        """
+        [tool.hatch.metadata.hooks.reqexpand.optional-dependencies]
+        docs = ["sphinx; extra == 'docs'", "furo; extra == 'docs' and os_name == 'posix'"]
+        all = ["demo-app[docs]"]
+        """,
+    )
+    deps = requires(lines)
+    assert 'sphinx; extra == "docs"' in deps
+    assert 'furo; (os_name == "posix") and extra == "docs"' in deps
+    assert 'sphinx; extra == "all"' in deps
+    assert 'furo; (os_name == "posix") and extra == "all"' in deps
+    assert all(dep.count("extra ==") == 1 for dep in deps)
+
+
+def test_dependency_for_another_extra_is_left_out_of_this_one(tmp_path, monkeypatch):
+    lines = build(
+        tmp_path,
+        monkeypatch,
+        """
+        [tool.hatch.metadata.hooks.reqexpand.optional-dependencies]
+        docs = ["sphinx", "pytest; extra == 'test'"]
+        """,
+    )
+    assert requires(lines) == ['sphinx; extra == "docs"']

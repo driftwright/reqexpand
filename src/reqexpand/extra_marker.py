@@ -92,3 +92,21 @@ def _join_or(parts: list[_Result]) -> _Result:
     if not open_parts:
         return False
     return " or ".join(open_parts)
+
+
+def settle_requirements(requirements: list[str], extra: str) -> list[str]:
+    """Apply :func:`resolve_extra` to each requirement listed under *extra*.
+
+    Requirements that can never hold for *extra* are dropped.
+    """
+    from packaging.requirements import Requirement
+
+    settled: list[str] = []
+    for text in requirements:
+        req = Requirement(text)
+        marker = resolve_extra(req.marker, extra)
+        if marker is False:
+            continue
+        req.marker = marker
+        settled.append(str(req))
+    return settled

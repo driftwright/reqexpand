@@ -16,6 +16,7 @@ from hatchling.metadata.plugin.interface import MetadataHookInterface
 from hatchling.plugin import hookimpl
 
 from reqexpand.expand import expand_requirements, normalize_extra
+from reqexpand.extra_marker import settle_requirements
 from reqexpand.pyproject import PyprojectError, load_pyproject, resolve_entries
 
 _SECTION = "[tool.hatch.metadata.hooks.reqexpand]"
@@ -42,7 +43,9 @@ class ReqexpandMetadataHook(MetadataHookInterface):
             metadata["dependencies"] = expand_requirements(deps, extras, name=name)
         if raw_extras:
             metadata["optional-dependencies"] = {
-                key: expand_requirements(extras[normalize_extra(key)], extras, name=name)
+                key: settle_requirements(
+                    expand_requirements(extras[normalize_extra(key)], extras, name=name), key
+                )
                 for key in raw_extras
             }
 
