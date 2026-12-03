@@ -15,12 +15,6 @@ extras such as `coverage[toml]` are left alone.
 pip install reqexpand
 ```
 
-The package is not on PyPI yet; install from a clone:
-
-```bash
-pip install -e ".[dev]"
-```
-
 ## Library
 
 ```python
